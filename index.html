@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Firewall / IDS — Network Security Monitor</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: "Courier New", monospace;
+        background: #0d1117;
+        color: #c9d1d9;
+        min-height: 100vh;
+      }
+
+      header {
+        background: #161b22;
+        border-bottom: 1px solid #30363d;
+        padding: 1rem 2rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 1rem;
+      }
+      header h1 {
+        font-size: 1.2rem;
+        color: #f85149;
+      }
+      header p {
+        font-size: 0.8rem;
+        color: #8b949e;
+      }
+
+      .status-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: #3fb950;
+        display: inline-block;
+        margin-right: 6px;
+        animation: pulse 1.5s infinite;
+      }
+      .status-dot.inactive {
+        background: #8b949e;
+        animation: none;
+      }
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.4;
+        }
+      }
+
+      main {
+        padding: 1.5rem 2rem;
+        max-width: 1400px;
+        margin: 0 auto;
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+        margin-bottom: 1.5rem;
+        border-bottom: 1px solid #30363d;
+      }
+      .tab {
+        padding: 8px 16px;
+        font-family: monospace;
+        font-size: 13px;
+        cursor: pointer;
+        border: none;
+        background: none;
+        color: #8b949e;
+        border-bottom: 2px solid transparent;
+        transition: all 0.15s;
+      }
+      .tab.active {
+        color: #58a6ff;
+        border-bottom-color: #58a6ff;
+      }
+      .tab-content {
+        display: none;
+      }
+      .tab-content.active {
+        display: block;
+      }
+
+      .controls {
+        background: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        padding: 1.2rem 1.5rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: flex-end;
+        margin-bottom: 1.5rem;
+      }
+      .control-group {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .control-group label {
+        font-size: 11px;
+        color: #8b949e;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+      select,
+      input[type="text"] {
+        background: #0d1117;
+        border: 1px solid #30363d;
+        border-radius: 6px;
+        color: #c9d1d9;
+        font-family: monospace;
+        font-size: 13px;
+        padding: 6px 10px;
+        outline: none;
+        min-width: 160px;
+      }
+      select:focus,
+      input:focus {
+        border-color: #58a6ff;
+      }
+
+      .btn {
+        padding: 7px 18px;
+        border-radius: 6px;
+        border: 1px solid #30363d;
+        font-family: monospace;
+        font-size: 13px;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .btn-start {
+        background: #1a7f37;
+        border-color: #2ea043;
+        color: #fff;
+      }
+      .btn-start:hover {
+        background: #2ea043;
+      }
+      .btn-stop {
+        background: #b62324;
+        border-color: #f85149;
+        color: #fff;
+      }
+      .btn-stop:hover {
+        background: #f85149;
+      }
+      .btn-clear {
+        background: #161b22;
+        color: #8b949e;
+      }
+      .btn-clear:hover {
+        background: #21262d;
+        color: #c9d1d9;
+      }
+      .btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 10px;
+        margin-bottom: 1.5rem;
+      }
+      .stat-card {
+        background: #161b22;
+        border: 1px solid #21262d;
+        border-radius: 8px;
+        padding: 12px 16px;
+      }
+      .stat-label {
+        font-size: 11px;
+        color: #8b949e;
+        margin-bottom: 4px;
+      }
+      .stat-value {
+        font-size: 1.4rem;
+        font-weight: 700;
+      }
+
+      .table-wrap {
+        background: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        overflow: hidden;
+        margin-bottom: 1.5rem;
+      }
+      .table-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 16px;
+        border-bottom: 1px solid #30363d;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .table-header span {
+        font-size: 12px;
+        color: #8b949e;
+      }
+
+      .severity-filters {
+        display: flex;
+        gap: 6px;
+      }
+      .sev-btn {
+        padding: 3px 10px;
+        border-radius: 4px;
+        border: 1px solid #30363d;
+        font-family: monospace;
+        font-size: 11px;
+        cursor: pointer;
+        background: #21262d;
+        color: #8b949e;
+        transition: all 0.15s;
+      }
+      .sev-btn.active-ALL {
+        background: #21262d;
+        color: #c9d1d9;
+        border-color: #8b949e;
+      }
+      .sev-btn.active-CRITICAL {
+        background: #3a1a1a;
+        color: #f85149;
+        border-color: #f85149;
+      }
+      .sev-btn.active-HIGH {
+        background: #2d1f0a;
+        color: #ffa657;
+        border-color: #ffa657;
+      }
+      .sev-btn.active-MEDIUM {
+        background: #2d2a14;
+        color: #d29922;
+        border-color: #d29922;
+      }
+      .sev-btn.active-LOW {
+        background: #1a3a1a;
+        color: #3fb950;
+        border-color: #3fb950;
+      }
+
+      .scroll-area {
+        max-height: 420px;
+        overflow-y: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 12px;
+      }
+      thead th {
+        background: #21262d;
+        color: #8b949e;
+        font-weight: 400;
+        text-align: left;
+        padding: 8px 12px;
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        position: sticky;
+        top: 0;
+      }
+      tbody tr {
+        border-bottom: 1px solid #21262d;
+        transition: background 0.1s;
+      }
+      tbody tr:hover {
+        background: #21262d;
+      }
+      td {
+        padding: 6px 12px;
+        color: #c9d1d9;
+        font-family: monospace;
+      }
+
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .badge-CRITICAL {
+        background: #3a1a1a;
+        color: #f85149;
+      }
+      .badge-HIGH {
+        background: #2d1f0a;
+        color: #ffa657;
+      }
+      .badge-MEDIUM {
+        background: #2d2a14;
+        color: #d29922;
+      }
+      .badge-LOW {
+        background: #1a3a1a;
+        color: #3fb950;
+      }
+      .badge-FIREWALL {
+        background: #0c2340;
+        color: #58a6ff;
+      }
+      .badge-IDS {
+        background: #2d1a40;
+        color: #a371f7;
+      }
+      .badge-BLOCK {
+        background: #3a1a1a;
+        color: #f85149;
+      }
+      .badge-ALLOW {
+        background: #1a3a1a;
+        color: #3fb950;
+      }
+
+      .rule-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 16px;
+        border-bottom: 1px solid #21262d;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .rule-row:last-child {
+        border-bottom: none;
+      }
+      .rule-info {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .rule-name {
+        font-size: 13px;
+        color: #c9d1d9;
+      }
+      .rule-desc {
+        font-size: 11px;
+        color: #8b949e;
+      }
+      .rule-meta {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .toggle-btn {
+        padding: 4px 12px;
+        border-radius: 4px;
+        border: 1px solid #30363d;
+        font-family: monospace;
+        font-size: 11px;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+      .toggle-on {
+        background: #1a3a1a;
+        color: #3fb950;
+        border-color: #3fb950;
+      }
+      .toggle-off {
+        background: #3a1a1a;
+        color: #f85149;
+        border-color: #f85149;
+      }
+
+      .threat-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .threat-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13px;
+        padding: 6px 0;
+        border-bottom: 1px solid #21262d;
+      }
+      .threat-bar-wrap {
+        flex: 1;
+        margin: 0 12px;
+        background: #21262d;
+        border-radius: 3px;
+        height: 5px;
+        overflow: hidden;
+      }
+      .threat-bar {
+        height: 100%;
+        border-radius: 3px;
+        background: #f85149;
+        transition: width 0.4s;
+      }
+
+      #emptyAlerts {
+        text-align: center;
+        padding: 3rem;
+        color: #8b949e;
+        font-size: 13px;
+      }
+
+      @media (max-width: 640px) {
+        main {
+          padding: 1rem;
+        }
+        .controls {
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>🛡️ Firewall / IDS — Network Security Monitor</h1>
+        <p>
+          Real-time packet filtering · Intrusion detection · Threat analysis
+        </p>
+      </div>
+      <div
+        style="display: flex; align-items: center; gap: 8px; font-size: 13px"
+      >
+        <span class="status-dot inactive" id="statusDot"></span>
+        <span id="statusText">Idle</span>
+      </div>
+    </header>
+
+    <main>
+      <!-- Controls -->
+      <div class="controls">
+        <div class="control-group">
+          <label>Interface</label>
+          <select id="interfaceSelect">
+            <option value="">Auto-detect</option>
+          </select>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: flex-end">
+          <button class="btn btn-start" id="startBtn" onclick="startEngine()">
+            ▶ Start
+          </button>
+          <button
+            class="btn btn-stop"
+            id="stopBtn"
+            onclick="stopEngine()"
+            disabled
+          >
+            ■ Stop
+          </button>
+          <button class="btn btn-clear" onclick="clearAlerts()">
+            ⊘ Clear Alerts
+          </button>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Total packets</div>
+          <div class="stat-value" id="statTotal" style="color: #58a6ff">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Blocked</div>
+          <div class="stat-value" id="statBlocked" style="color: #f85149">
+            0
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Allowed</div>
+          <div class="stat-value" id="statAllowed" style="color: #3fb950">
+            0
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">IDS alerts</div>
+          <div class="stat-value" id="statIDS" style="color: #a371f7">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Critical</div>
+          <div class="stat-value" id="statCritical" style="color: #f85149">
+            0
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">High</div>
+          <div class="stat-value" id="statHigh" style="color: #ffa657">0</div>
+        </div>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('alerts', this)">
+          🚨 Live Alerts
+        </button>
+        <button class="tab" onclick="switchTab('rules', this)">
+          📋 Firewall Rules
+        </button>
+        <button class="tab" onclick="switchTab('threats', this)">
+          🎯 Top Threats
+        </button>
+      </div>
+
+      <!-- Alerts Tab -->
+      <div class="tab-content active" id="tab-alerts">
+        <div class="table-wrap">
+          <div class="table-header">
+            <span id="alertCount">0 alerts</span>
+            <div class="severity-filters">
+              <button
+                class="sev-btn active-ALL"
+                onclick="filterSeverity('ALL', this)"
+              >
+                ALL
+              </button>
+              <button
+                class="sev-btn"
+                onclick="filterSeverity('CRITICAL', this)"
+              >
+                CRITICAL
+              </button>
+              <button class="sev-btn" onclick="filterSeverity('HIGH', this)">
+                HIGH
+              </button>
+              <button class="sev-btn" onclick="filterSeverity('MEDIUM', this)">
+                MEDIUM
+              </button>
+              <button class="sev-btn" onclick="filterSeverity('LOW', this)">
+                LOW
+              </button>
+            </div>
+          </div>
+          <div class="scroll-area">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Time</th>
+                  <th>Type</th>
+                  <th>Severity</th>
+                  <th>Alert</th>
+                  <th>Source</th>
+                  <th>Destination</th>
+                  <th>Protocol</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody id="alertBody"></tbody>
+            </table>
+            <div id="emptyAlerts">Start the engine to begin monitoring</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rules Tab -->
+      <div class="tab-content" id="tab-rules">
+        <div class="table-wrap">
+          <div class="table-header">
+            <span>Firewall rules — click toggle to enable/disable</span>
+          </div>
+          <div id="rulesList"></div>
+        </div>
+      </div>
+
+      <!-- Threats Tab -->
+      <div class="tab-content" id="tab-threats">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem">
+          <div class="table-wrap">
+            <div class="table-header"><span>Top threat types</span></div>
+            <div style="padding: 1rem" id="topThreats">
+              <div
+                style="
+                  text-align: center;
+                  color: #8b949e;
+                  font-size: 13px;
+                  padding: 2rem;
+                "
+              >
+                No threats detected yet
+              </div>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <div class="table-header"><span>Top source IPs</span></div>
+            <div style="padding: 1rem" id="topSources">
+              <div
+                style="
+                  text-align: center;
+                  color: #8b949e;
+                  font-size: 13px;
+                  padding: 2rem;
+                "
+              >
+                No data yet
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const API = "http://localhost:5000";
+      let currentSeverity = "ALL";
+      let pollTimer = null;
+
+      // ── Start engine ──────────────────────────────────────────────────────────────
+      async function startEngine() {
+        const iface = document.getElementById("interfaceSelect").value;
+        try {
+          const r = await fetch(`${API}/start`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ interface: iface || null }),
+          });
+          const d = await r.json();
+          if (d.status === "started" || d.status === "already_running") {
+            setRunning(true);
+            pollTimer = setInterval(refresh, 1500);
+            loadRules();
+          }
+        } catch (e) {
+          alert(
+            "Cannot connect to API.\n\nMake sure you ran:\nsudo python app.py",
+          );
+        }
+      }
+
+      // ── Stop engine ───────────────────────────────────────────────────────────────
+      async function stopEngine() {
+        await fetch(`${API}/stop`, { method: "POST" });
+        setRunning(false);
+        clearInterval(pollTimer);
+      }
+
+      // ── Clear alerts ──────────────────────────────────────────────────────────────
+      async function clearAlerts() {
+        await fetch(`${API}/alerts/clear`, { method: "POST" });
+        document.getElementById("alertBody").innerHTML = "";
+        document.getElementById("emptyAlerts").style.display = "block";
+        document.getElementById("alertCount").textContent = "0 alerts";
+      }
+
+      // ── Refresh data ──────────────────────────────────────────────────────────────
+      async function refresh() {
+        try {
+          const [ar, sr] = await Promise.all([
+            fetch(`${API}/alerts?limit=200&severity=${currentSeverity}`),
+            fetch(`${API}/stats`),
+          ]);
+          const alertData = await ar.json();
+          const statsData = await sr.json();
+          renderAlerts(alertData);
+          renderStats(statsData);
+          renderThreats(statsData);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      // ── Render alerts table ───────────────────────────────────────────────────────
+      function renderAlerts(data) {
+        const tbody = document.getElementById("alertBody");
+        const empty = document.getElementById("emptyAlerts");
+
+        if (!data.length) {
+          tbody.innerHTML = "";
+          empty.style.display = "block";
+          document.getElementById("alertCount").textContent = "0 alerts";
+          return;
+        }
+
+        empty.style.display = "none";
+        document.getElementById("alertCount").textContent =
+          `${data.length.toLocaleString()} alert${data.length !== 1 ? "s" : ""}`;
+
+        tbody.innerHTML = data
+          .map(
+            (a) => `
+    <tr>
+      <td style="color:#8b949e;">${a.id}</td>
+      <td style="color:#8b949e;">${a.timestamp}</td>
+      <td><span class="badge badge-${a.type}">${a.type}</span></td>
+      <td><span class="badge badge-${a.severity}">${a.severity}</span></td>
+      <td style="color:#c9d1d9;font-weight:700;">${a.name}</td>
+      <td style="color:#ffa657;">${a.src}</td>
+      <td style="color:#8b949e;">${a.dst}</td>
+      <td><span class="badge" style="background:#21262d;color:#8b949e;">${a.protocol}</span></td>
+      <td style="color:#8b949e;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${a.description}</td>
+    </tr>
+  `,
+          )
+          .join("");
+      }
+
+      // ── Render stats cards ────────────────────────────────────────────────────────
+      function renderStats(s) {
+        document.getElementById("statTotal").textContent = (
+          s.total_packets || 0
+        ).toLocaleString();
+        document.getElementById("statBlocked").textContent = (
+          s.blocked_packets || 0
+        ).toLocaleString();
+        document.getElementById("statAllowed").textContent = (
+          s.allowed_packets || 0
+        ).toLocaleString();
+        document.getElementById("statIDS").textContent = (
+          s.ids_alerts || 0
+        ).toLocaleString();
+        document.getElementById("statCritical").textContent = (
+          s.critical || 0
+        ).toLocaleString();
+        document.getElementById("statHigh").textContent = (
+          s.high || 0
+        ).toLocaleString();
+      }
+
+      // ── Render threats tab ────────────────────────────────────────────────────────
+      function renderThreats(s) {
+        const threats = s.top_threats || [];
+        const sources = s.top_sources || [];
+        const maxT = threats[0]?.count || 1;
+        const maxS = sources[0]?.count || 1;
+
+        document.getElementById("topThreats").innerHTML = threats.length
+          ? threats
+              .map(
+                (t) => `
+        <div class="threat-row">
+          <span style="color:#c9d1d9;flex:1;">${t.name}</span>
+          <div class="threat-bar-wrap">
+            <div class="threat-bar" style="width:${Math.round((t.count / maxT) * 100)}%;"></div>
+          </div>
+          <span style="color:#f85149;min-width:30px;text-align:right;">${t.count}</span>
+        </div>`,
+              )
+              .join("")
+          : '<div style="text-align:center;color:#8b949e;font-size:13px;padding:2rem;">No threats detected yet</div>';
+
+        document.getElementById("topSources").innerHTML = sources.length
+          ? sources
+              .map(
+                (s) => `
+        <div class="threat-row">
+          <span style="color:#ffa657;flex:1;font-family:monospace;">${s.ip}</span>
+          <div class="threat-bar-wrap">
+            <div class="threat-bar" style="width:${Math.round((s.count / maxS) * 100)}%;background:#ffa657;"></div>
+          </div>
+          <span style="color:#ffa657;min-width:30px;text-align:right;">${s.count}</span>
+        </div>`,
+              )
+              .join("")
+          : '<div style="text-align:center;color:#8b949e;font-size:13px;padding:2rem;">No data yet</div>';
+      }
+
+      // ── Load firewall rules ───────────────────────────────────────────────────────
+      async function loadRules() {
+        try {
+          const r = await fetch(`${API}/rules`);
+          const rules = await r.json();
+          document.getElementById("rulesList").innerHTML = rules
+            .map(
+              (rule) => `
+      <div class="rule-row">
+        <div class="rule-info">
+          <span class="rule-name">${rule.name}
+            <span class="badge badge-${rule.action}" style="margin-left:6px;">${rule.action}</span>
+            <span class="badge badge-${rule.severity}" style="margin-left:4px;">${rule.severity}</span>
+          </span>
+          <span class="rule-desc">${rule.description} ${rule.dst_port ? `| Port ${rule.dst_port}` : ""} ${rule.protocol ? `| ${rule.protocol}` : ""}</span>
+        </div>
+        <div class="rule-meta">
+          <span style="font-size:11px;color:#8b949e;">hits: ${rule.hit_count}</span>
+          <button class="toggle-btn ${rule.enabled ? "toggle-on" : "toggle-off"}"
+            onclick="toggleRule(${rule.id}, this)">
+            ${rule.enabled ? "ENABLED" : "DISABLED"}
+          </button>
+        </div>
+      </div>
+    `,
+            )
+            .join("");
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      // ── Toggle firewall rule ──────────────────────────────────────────────────────
+      async function toggleRule(id, btn) {
+        const r = await fetch(`${API}/rules/${id}/toggle`, { method: "POST" });
+        const d = await r.json();
+        btn.textContent = d.enabled ? "ENABLED" : "DISABLED";
+        btn.className = `toggle-btn ${d.enabled ? "toggle-on" : "toggle-off"}`;
+      }
+
+      // ── Severity filter ───────────────────────────────────────────────────────────
+      function filterSeverity(severity, btn) {
+        currentSeverity = severity;
+        document.querySelectorAll(".sev-btn").forEach((b) => {
+          b.className = "sev-btn";
+        });
+        btn.className = `sev-btn active-${severity}`;
+        refresh();
+      }
+
+      // ── Tab switching ─────────────────────────────────────────────────────────────
+      function switchTab(name, btn) {
+        document
+          .querySelectorAll(".tab-content")
+          .forEach((t) => t.classList.remove("active"));
+        document
+          .querySelectorAll(".tab")
+          .forEach((t) => t.classList.remove("active"));
+        document.getElementById(`tab-${name}`).classList.add("active");
+        btn.classList.add("active");
+      }
+
+      // ── UI state ──────────────────────────────────────────────────────────────────
+      function setRunning(active) {
+        document.getElementById("startBtn").disabled = active;
+        document.getElementById("stopBtn").disabled = !active;
+        document.getElementById("statusDot").className = active
+          ? "status-dot"
+          : "status-dot inactive";
+        document.getElementById("statusText").textContent = active
+          ? "Monitoring..."
+          : "Idle";
+      }
+
+      // ── Load interfaces on page load ──────────────────────────────────────────────
+      async function loadInterfaces() {
+        try {
+          const r = await fetch(`${API}/interfaces`);
+          const d = await r.json();
+          const sel = document.getElementById("interfaceSelect");
+          d.interfaces.forEach((i) => {
+            const o = document.createElement("option");
+            o.value = i;
+            o.textContent = i;
+            sel.appendChild(o);
+          });
+        } catch (e) {}
+      }
+
+      loadInterfaces();
+    </script>
+  </body>
+</html>
